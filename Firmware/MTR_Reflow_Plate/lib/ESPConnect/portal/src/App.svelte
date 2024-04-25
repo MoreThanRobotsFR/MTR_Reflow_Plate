@@ -105,10 +105,7 @@
 	<div class="row">
 		<div class="column text-sm text-muted">
 			<p class="text-center">
-				Made with ❤️ by <a href="https://github.com/ayushsharma82" target="_blank">ayushsharma82</a>.
-			</p>
-			<p class="text-center">
-				<a href="https://www.buymeacoffee.com/6QGVpSj" target="_blank">Buy me a coffee ☕</a>
+				<a href="https://github.com/MoreThanRobotsFR/MTR_Reflow_Plate" target="_blank">More Than Robots</a>
 			</p>
 		</div>
 	</div>
