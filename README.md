@@ -4,6 +4,7 @@
 > **Warning: this build runs on 230 V mains, with no thermal safety in the firmware.**
 >
 > - The repository schematic connects the heating cell to **230 V** through a solid-state relay.
+> - **230 V mains voltage is lethal.** Use a suitable mains fuse, protective earth, insulation, strain relief, and a closed enclosure. Never work on the mains side while it is live.
 > - The published firmware does not detect a failed probe and sets no maximum temperature. If the probe reads too low, the heater can stay on.
 > - A failed solid-state relay can stay closed. The software can then no longer turn the heater off.
 > - The web interface has no password: anyone on the same network can start the heater.
@@ -16,6 +17,7 @@
 > **Avertissement : montage en 230 V, sans sécurité thermique dans le firmware.**
 >
 > - Le schéma du dépôt relie la cellule chauffante au **230 V**, à travers un relais statique.
+> - **Le 230 V est mortel.** Prévoyez un fusible secteur adapté, la mise à la terre, une isolation, un serre-câble et un boîtier fermé. Ne travaillez jamais sur la partie secteur sous tension.
 > - Le firmware publié ne détecte pas une sonde en panne et ne fixe aucune température maximale. Si la sonde indique une valeur trop basse, la chauffe peut rester active.
 > - Un relais statique en panne peut rester fermé. Le logiciel ne peut alors plus couper la chauffe.
 > - L'interface web n'a pas de mot de passe : toute personne connectée au même réseau peut lancer la chauffe.
