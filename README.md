@@ -1,26 +1,26 @@
 # MTR Reflow Plate
 
 > [!WARNING]
-> **Warning: this build runs on 230 V mains, with no thermal safety in the firmware.**
+> **Warning: this build runs on 230 V mains, with no tested thermal safety in the firmware.**
 >
 > - The repository schematic connects the heating cell to **230 V** through a solid-state relay.
 > - **230 V mains voltage is lethal.** Use a suitable mains fuse, protective earth, insulation, strain relief, and a closed enclosure. Never work on the mains side while it is live.
-> - The published firmware does not detect a failed probe and sets no maximum temperature. If the probe reads too low, the heater can stay on.
+> - Firmware before version 1.3.0 does not detect a failed probe and sets no maximum temperature. If the probe reads too low, the heater can stay on. Version 1.3.0 adds these protections, but they have never been tested on a board.
 > - A failed solid-state relay can stay closed. The software can then no longer turn the heater off.
-> - The web interface has no password: anyone on the same network can start the heater.
+> - Before version 1.3.0, the web interface has no password: anyone on the same network can start the heater. Version 1.3.0 requires one, but the connection is not encrypted.
 >
 > A thermal fuse that is independent of the firmware is essential: do not use this build without one, and never leave it unattended.
 >
 > Based on the code and schematic. Nothing has been verified on the actual build.
 
 > [!WARNING]
-> **Avertissement : montage en 230 V, sans sécurité thermique dans le firmware.**
+> **Avertissement : montage en 230 V, sans sécurité thermique éprouvée dans le firmware.**
 >
 > - Le schéma du dépôt relie la cellule chauffante au **230 V**, à travers un relais statique.
 > - **Le 230 V est mortel.** Prévoyez un fusible secteur adapté, la mise à la terre, une isolation, un serre-câble et un boîtier fermé. Ne travaillez jamais sur la partie secteur sous tension.
-> - Le firmware publié ne détecte pas une sonde en panne et ne fixe aucune température maximale. Si la sonde indique une valeur trop basse, la chauffe peut rester active.
+> - Avant la version 1.3.0, le firmware ne détecte pas une sonde en panne et ne fixe aucune température maximale. Si la sonde indique une valeur trop basse, la chauffe peut rester active. La version 1.3.0 ajoute ces protections, mais elles n'ont jamais été essayées sur carte.
 > - Un relais statique en panne peut rester fermé. Le logiciel ne peut alors plus couper la chauffe.
-> - L'interface web n'a pas de mot de passe : toute personne connectée au même réseau peut lancer la chauffe.
+> - Avant la version 1.3.0, l'interface web n'a pas de mot de passe : toute personne connectée au même réseau peut lancer la chauffe. La version 1.3.0 en exige un, mais l'échange n'est pas chiffré.
 >
 > Un fusible thermique indépendant du firmware est indispensable : n'utilisez pas ce montage sans lui, et ne le laissez jamais sans surveillance.
 >
