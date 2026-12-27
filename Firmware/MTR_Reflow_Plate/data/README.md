@@ -3,7 +3,20 @@
 ## Introduction
 Cette API vous permet de contrôler la température d'une plaque de refusion. Elle fournit des points de terminaison pour récupérer la température actuelle, définir la température souhaitée, démarrer et arrêter le processus de refusion, et configurer les paramètres de chaque zone de refusion.
 
+## Limites
+Non testé sur carte. Les températures vont de 0 à 170 °C et les durées sont en millisecondes, 480000 au plus pour les trois zones réunies. Une valeur illisible ou hors bornes fait refuser toute la requête (400). Un départ est refusé (409) si un défaut est verrouillé ou sans mesure récente. La température de coupure (185 °C) n'est pas réglable.
+
 ## Points de terminaison
+
+### Lire l'état de sécurité
+- Méthode : `GET`
+- Point de terminaison : `/status`
+- Réponse : JSON avec `fault` (code du défaut), `locked`, `message`, `sensorStatus` (registre de défaut du MAX31865), `heating`, `mode`, `maxSetPoint` et `cutoff`
+
+### Remettre le défaut à zéro
+- Méthode : `POST`
+- Point de terminaison : `/faultReset`
+- Réponse : 202. La carte mesure, puis accepte ou refuse : lire `/status`. La chauffe ne repart jamais seule.
 
 ### Récupérer la température actuelle
 - Méthode : `GET`
@@ -43,13 +56,12 @@ Cette API vous permet de contrôler la température d'une plaque de refusion. El
 - Méthode : `POST`
 - Point de terminaison : `/params`
 - Paramètres de la requête :
-  - `temps_zone_preheating` : la durée de la zone de préchauffage en secondes
+  - `temps_zone_preheating` : la durée de la zone de préchauffage en millisecondes
   - `temperature_zone_preheating` : la température de la zone de préchauffage en degrés Celsius
-  - `temps_zone_recirculation` : la durée de la zone de recirculation en secondes
+  - `temps_zone_recirculation` : la durée de la zone de recirculation en millisecondes
   - `temperature_zone_recirculation` : la température de la zone de recirculation en degrés Celsius
-  - `temps_zone_reflow` : la durée de la zone de refusion en secondes
+  - `temps_zone_reflow` : la durée de la zone de refusion en millisecondes
   - `temperature_zone_reflow` : la température de la zone de refusion en degrés Celsius
-  - `temps_zone_cooling` : la durée de la zone de refroidissement en secondes
   - `temperature_zone_cooling` : la température de la zone de refroidissement en degrés Celsius
 - Réponse : Aucune
 
@@ -57,11 +69,11 @@ Cette API vous permet de contrôler la température d'une plaque de refusion. El
 - Méthode : `GET`
 - Point de terminaison : `/getParams`
 - Réponse : Les paramètres de refusion actuels sous la forme d'un objet JSON avec les propriétés suivantes :
-  - `temps_zone_preheating` : la durée de la zone de préchauffage en secondes
+  - `temps_zone_preheating` : la durée de la zone de préchauffage en millisecondes
   - `temperature_zone_preheating` : la température de la zone de préchauffage en degrés Celsius
-  - `temps_zone_recirculation` : la durée de la zone de recirculation en secondes
+  - `temps_zone_recirculation` : la durée de la zone de recirculation en millisecondes
   - `temperature_zone_recirculation` : la température de la zone de recirculation en degrés Celsius
-  - `temps_zone_reflow` : la durée de la zone de refusion en secondes
+  - `temps_zone_reflow` : la durée de la zone de refusion en millisecondes
   - `temperature_zone_reflow` : la température de la zone de refusion en degrés Celsius
   - `temperature_zone_cooling` : la température de la zone de refroidissement en degrés Celsius
 
@@ -90,5 +102,6 @@ En cas d'erreur, le serveur répondra avec un code d'état HTTP approprié et un
 
 Codes d'erreur possibles :
 - 400 : Requête incorrecte - La requête est invalide ou des paramètres obligatoires sont manquants.
+- 409 : Refusé - Chauffe verrouillée par un défaut, mesure absente ou autre mode en cours.
 - 404 : Non trouvé - La ressource ou le point de terminaison demandé n'existe pas.
 - 500 : Erreur interne du serveur - Une erreur inattendue s'est produite sur le serveur.

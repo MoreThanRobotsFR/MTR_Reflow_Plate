@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="w3-colors-ios.css">
     <style> hr { border-top: 5px solid #2437e26c;} </style>
     <script src="jquery-3.5.1.min.js"></script>
+    <script type="text/javascript" src="safety.js"></script>
     <script type="text/javascript" src="script.js"></script>
 </head>
 
@@ -26,7 +27,7 @@
         <h3>Entrer la température :</h3>
         <div class="w3-margin">
             <label for="manuTemperature" class="w3-text-blue">Température</label>
-            <input class="w3-input w3-border w3-round" type="number" id="manuTemperature" name="manuTemperature" min="0" max="300" value="0">
+            <input class="w3-input w3-border w3-round" type="number" id="manuTemperature" name="manuTemperature" min="0" max="170" value="0">
         </div>
         <button onclick="sendManuTemperature()" class="w3-btn w3-large w3-ios-deep-blue w3-hover-light-blue w3-margin-top w3-round">SEND</button>
     </div>

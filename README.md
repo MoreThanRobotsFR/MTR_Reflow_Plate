@@ -36,6 +36,41 @@
 <a href="https://bmc.link/MoreThanRobots" target="_blank"><img src="https://img.shields.io/badge/Buy_me_a_coffe-$-blue" /></a>
 </p>
 
+## Sécurité de la chauffe (firmware 1.3.0, non testé sur carte)
+
+> [!IMPORTANT]
+> **Firmware 1.3.0 : non testé sur carte.** Il a été compilé, et sa logique testée sur ordinateur, rien de plus. L'avertissement ci-dessus reste valable jusqu'à un essai réel.
+>
+> **Un relais statique en panne reste souvent fermé. Le firmware ne peut alors rien couper, quelles que soient les protections ci-dessous.** Un fusible thermique indépendant, monté en série sur le secteur et fixé à la plaque, reste indispensable.
+>
+> *Firmware 1.3.0 has not been tested on the board. A failed solid-state relay often stays closed, and the firmware cannot turn the heater off in that case. An independent thermal fuse is still essential.*
+
+Omron décrit le court-circuit comme le mode de panne principal de ses relais statiques, et demande de prévoir un autre moyen de couper la charge ([Solid State Relays Common Precautions](https://omronfs.omron.com/en_US/ecb/products/pdf/precautions_ssr.pdf)).
+
+### Ce que fait le firmware
+- **Arrêt par défaut** : le relais est coupé à la première ligne de `setup()`, avant le Wi-Fi et les fichiers. La chauffe ne démarre que sur une commande.
+- **Sonde** : la chauffe est coupée si le MAX31865 signale un défaut, ne répond plus ou a redémarré, si la mesure est illisible, sous -10 °C, plus ancienne que 2 s, ou si elle saute de plus de 10 °C.
+- **Température de coupure : 185 °C.** C'est une constante du firmware, que l'API ne peut pas changer. Les consignes vont de 0 à **170 °C**, le haut de la plage de pic de la pâte NC722 (155 à 170 °C, [fiche technique](./Docs/NC722-Solder-Paste-TDS.pdf), tableau « Reflow Parameter »). Une pâte qui demande plus de 170 °C ne convient pas à ce réglage.
+- **Sonde décollée** : la chauffe est coupée si la plaque, à plus de 5 °C sous la consigne, ne gagne pas 3 °C en 30 s ou perd 5 °C.
+- **Durée** : 8 min au plus pour les trois zones, et 10 min au plus pour toute chauffe, mode manuel compris.
+- **Chien de garde** : si la boucle principale se fige 3 s, le relais est coupé et la carte redémarre à l'arrêt.
+- **Bouton** : la chauffe s'arrête dès l'appui. Relâché entre 0,3 et 3 s, il remet le défaut à zéro. Tenu 3 s, il efface le Wi-Fi.
+
+Après un défaut, la chauffe reste **verrouillée**, même si l'alimentation est coupée puis rétablie. La remise à zéro est manuelle (bouton de la carte ou de l'interface). Elle est refusée tant que la mesure n'est pas saine ou que la plaque dépasse 170 °C, et elle ne relance jamais la chauffe. Le défaut s'affiche en haut de chaque page. La LED rouge et la LED de la carte clignotent.
+
+### Limites connues
+- Les délais et les écarts ci-dessus sont des choix de conception, pas des mesures. Ils sont à ajuster après un essai réel.
+- Si la sonde se décolle au début d'une montée, la plaque peut chauffer jusqu'à 30 s sans être mesurée.
+- Un fil `RTDIN+` coupé donne une mesure imprévisible, parfois non détectée. La fiche du MAX31865 (p. 21) conseille une résistance de 10 MΩ entre `RTDIN+` et `BIAS`.
+- `analogWrite` commande le relais à 1 kHz. Un relais à passage par zéro ne commute qu'à chaque demi-période du secteur (10 ms à 50 Hz) : la puissance peut ne pas suivre la valeur demandée. Ce point n'est ni corrigé ni mesuré.
+- Pendant la mise sous tension, avant le démarrage du firmware, la broche `4` n'est pas pilotée par le programme. Une résistance de rappel vers la masse sur la commande du relais est conseillée.
+
+### Tests sur ordinateur
+La logique de sécurité est dans `Firmware/MTR_Reflow_Plate/lib/ReflowSafety`, sans dépendance matérielle. Un compilateur C suffit :
+```
+sh Firmware/MTR_Reflow_Plate/test/host/run.sh
+```
+
 ## Description du projet
 Le projet MTR Reflow Plate est un contrôleur de température pour une plaque de refusion. Il permet de réguler la température de la plaque et de suivre les différentes zones de température lors du processus de refusion.
 
@@ -77,13 +112,20 @@ Le code du firmware se trouve dans le répertoire "fireware".
    - MISO du MAX31865 à la broche `19` 
    - CLK du MAX31865 à la broche `18` 
 2. Connectez le corps chauffant à la broche `4`
-3. Connectez le bouton reset à la broche `15` (facultatif)
+3. Connectez le bouton reset à la broche `15` (facultatif) : il arrête aussi la chauffe
 4. Connectez les leds d'état (facultatif) :
     - LED verte à la broche `12` (dernière etape du processus de refusion)
-    - LED rouge à la broche `14` (temperature atteinte)
+    - LED rouge à la broche `14` (temperature atteinte ; clignote en cas de défaut, avec la LED de la carte, broche `2`)
     - LED bleue à la broche `27` (processus de refusion en cours)
     - LED blanche à la broche `26` (processus de refusion en pause)
     - LED jaune à la broche `32` (mode manuel activé)
+
+### Compiler avec PlatformIO
+Dans `Firmware/MTR_Reflow_Plate`. La version de la plateforme est fixée dans `platformio.ini`. Il faut envoyer le firmware **et** les fichiers de l'interface :
+```
+pio run -t upload
+pio run -t uploadfs
+```
 
 ### Téléchargement et configuration du firmware
 1. Téléchargez le code source du firmware depuis le répertoire "fireware".
@@ -124,9 +166,9 @@ Voici quelques exemples d'utilisation de l'API REST :
   POST /params
   Content-Type: application/x-www-form-urlencoded
   
-  temps_zone_preheating=100000&temperature_zone_preheating=80&temps_zone_recirculation=100000&temperature_zone_recirculation=120&temps_zone_reflow=10000&temperature_zone_reflow=183&temperature_zone_cooling=23
+  temps_zone_preheating=100000&temperature_zone_preheating=80&temps_zone_recirculation=100000&temperature_zone_recirculation=120&temps_zone_reflow=10000&temperature_zone_reflow=150&temperature_zone_cooling=23
   ```
-Pour plus d'informations sur l'utilisation de l'API REST, veuillez consulter le fichier [Firmware/MTR_Reflow_Plate/data/README.md](./Fimrware/MTR_Reflow_Plate/data/README.md).
+Pour plus d'informations sur l'utilisation de l'API REST, veuillez consulter le fichier [Firmware/MTR_Reflow_Plate/data/README.md](./Firmware/MTR_Reflow_Plate/data/README.md).
 
 ## Documentation de l'interface web
 

@@ -15,22 +15,16 @@ function sendData(){
     var recirculationTemperature = $("#recirculationTemperature").val();
     var reflowTime = $("#reflowTime").val();
     var reflowTemperature = $("#reflowTemperature").val();
-    var Z4 = $("#Z4").val();
     var coolingTemperature = $("#coolingTemperature").val();
     
-    $.ajax({
-        url: "/params",
-        method: "POST",
-        data: {
-            temps_zone_preheating: preheatingTime*1000, 
-            temperature_zone_preheating: preheatingTemperature, 
-            temps_zone_recirculation: recirculationTime*1000, 
-            temperature_zone_recirculation: recirculationTemperature, 
-            temps_zone_reflow: reflowTime*1000, 
-            temperature_zone_reflow: reflowTemperature, 
-            temps_zone_cooling: Z4, 
-            temperature_zone_cooling: coolingTemperature
-        }
+    mtrSend("POST", "/params", {
+        temps_zone_preheating: Math.round(preheatingTime*1000),
+        temperature_zone_preheating: preheatingTemperature,
+        temps_zone_recirculation: Math.round(recirculationTime*1000),
+        temperature_zone_recirculation: recirculationTemperature,
+        temps_zone_reflow: Math.round(reflowTime*1000),
+        temperature_zone_reflow: reflowTemperature,
+        temperature_zone_cooling: coolingTemperature
     });
 }
 
@@ -81,54 +75,30 @@ setInterval(function getData() {
 }, 2000);
 
 function startButton() {
-    var xhttp = new XMLHttpRequest();
-    xhttp.open("GET", "start", true);
-    xhttp.send();
+    mtrSend("GET", "/start").then(refreshStatus);
 }
 
 function stopButton() {
-    var xhttp = new XMLHttpRequest();
-    xhttp.open("GET", "stop", true);
-    xhttp.send();
+    emergencyStop();
 }
 
+// Active le mode manuel, puis ouvre sa page si la carte a accepté.
 function manuButton() {
-    window.location.href = "manu";
-
-    var startStopManu = 2;
-    
-    $.ajax({
-        url: "/manu",
-        method: "POST",
-        data: {
-            manuMode: startStopManu
-        }
+    mtrSend("POST", "/manu", { manuMode: 2 }).then(function (ok) {
+        if (ok && window.location.pathname !== "/manu") window.location.href = "/manu";
     });
-    
-  }
+}
 
 function sendManuTemperature(){
-    var manuTemperature = $("#manuTemperature").val();
-    
-    $.ajax({
-        url: "/manuSetTemperature",
-        method: "POST",
-        data: {
-            manuTemperature: manuTemperature
-        }
-    });
+    mtrSend("POST", "/manuSetTemperature", { manuTemperature: $("#manuTemperature").val() });
 }
 
 function manuStartButton() {
-    var xhttp = new XMLHttpRequest();
-    xhttp.open("GET", "manuStart", true);
-    xhttp.send();
+    mtrSend("GET", "/manuStart").then(refreshStatus);
 }
 
 function manuStopButton() {
-    var xhttp = new XMLHttpRequest();
-    xhttp.open("GET", "manuStop", true);
-    xhttp.send();
+    mtrSend("GET", "/manuStop").then(refreshStatus);
 }
 
 function chartButton() {

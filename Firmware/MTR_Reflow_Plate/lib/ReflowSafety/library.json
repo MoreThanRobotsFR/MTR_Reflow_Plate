@@ -1,0 +1,6 @@
+{
+  "name": "ReflowSafety",
+  "version": "1.0.0",
+  "description": "Logique de securite de la plaque de refusion, sans dependance materielle",
+  "license": "MIT"
+}
