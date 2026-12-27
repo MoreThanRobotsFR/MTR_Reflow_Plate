@@ -5,8 +5,10 @@
 >
 > - The repository schematic connects the heating cell to **230 V** through a solid-state relay.
 > - The published firmware does not detect a failed probe and sets no maximum temperature. If the probe reads too low, the heater can stay on.
+> - A failed solid-state relay can stay closed. The software can then no longer turn the heater off.
+> - The web interface has no password: anyone on the same network can start the heater.
 >
-> Do not use this build without thermal protection that is independent of the firmware, and never leave it unattended.
+> A thermal fuse that is independent of the firmware is essential: do not use this build without one, and never leave it unattended.
 >
 > Based on the code and schematic. Nothing has been verified on the actual build.
 
@@ -15,8 +17,10 @@
 >
 > - Le schéma du dépôt relie la cellule chauffante au **230 V**, à travers un relais statique.
 > - Le firmware publié ne détecte pas une sonde en panne et ne fixe aucune température maximale. Si la sonde indique une valeur trop basse, la chauffe peut rester active.
+> - Un relais statique en panne peut rester fermé. Le logiciel ne peut alors plus couper la chauffe.
+> - L'interface web n'a pas de mot de passe : toute personne connectée au même réseau peut lancer la chauffe.
 >
-> N'utilisez pas ce montage sans protection thermique indépendante du firmware, et ne le laissez jamais sans surveillance.
+> Un fusible thermique indépendant du firmware est indispensable : n'utilisez pas ce montage sans lui, et ne le laissez jamais sans surveillance.
 >
 > Constat établi à partir du code et du schéma. Rien n'a été vérifié sur le montage réel.
 
