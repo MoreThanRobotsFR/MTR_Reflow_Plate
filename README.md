@@ -1,5 +1,25 @@
 # MTR Reflow Plate
 
+> [!WARNING]
+> **Warning: this build runs on 230 V mains, with no thermal safety in the firmware.**
+>
+> - The repository schematic connects the heating cell to **230 V** through a solid-state relay.
+> - The published firmware does not detect a failed probe and sets no maximum temperature. If the probe reads too low, the heater can stay on.
+>
+> Do not use this build without thermal protection that is independent of the firmware, and never leave it unattended.
+>
+> Based on the code and schematic. Nothing has been verified on the actual build.
+
+> [!WARNING]
+> **Avertissement : montage en 230 V, sans sécurité thermique dans le firmware.**
+>
+> - Le schéma du dépôt relie la cellule chauffante au **230 V**, à travers un relais statique.
+> - Le firmware publié ne détecte pas une sonde en panne et ne fixe aucune température maximale. Si la sonde indique une valeur trop basse, la chauffe peut rester active.
+>
+> N'utilisez pas ce montage sans protection thermique indépendante du firmware, et ne le laissez jamais sans surveillance.
+>
+> Constat établi à partir du code et du schéma. Rien n'a été vérifié sur le montage réel.
+
 <p align="center">
 <img src="https://img.shields.io/badge/Last_commit-november_2023-yellow" />
 &nbsp;
