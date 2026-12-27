@@ -17,7 +17,7 @@ function sendData(){
     var reflowTemperature = $("#reflowTemperature").val();
     var coolingTemperature = $("#coolingTemperature").val();
     
-    mtrSend("POST", "/params", {
+    mtrSend("/params", {
         temps_zone_preheating: Math.round(preheatingTime*1000),
         temperature_zone_preheating: preheatingTemperature,
         temps_zone_recirculation: Math.round(recirculationTime*1000),
@@ -75,7 +75,7 @@ setInterval(function getData() {
 }, 2000);
 
 function startButton() {
-    mtrSend("GET", "/start").then(refreshStatus);
+    mtrSend("/start").then(refreshStatus);
 }
 
 function stopButton() {
@@ -84,21 +84,21 @@ function stopButton() {
 
 // Active le mode manuel, puis ouvre sa page si la carte a accepté.
 function manuButton() {
-    mtrSend("POST", "/manu", { manuMode: 2 }).then(function (ok) {
+    mtrSend("/manu", { manuMode: 2 }).then(function (ok) {
         if (ok && window.location.pathname !== "/manu") window.location.href = "/manu";
     });
 }
 
 function sendManuTemperature(){
-    mtrSend("POST", "/manuSetTemperature", { manuTemperature: $("#manuTemperature").val() });
+    mtrSend("/manuSetTemperature", { manuTemperature: $("#manuTemperature").val() });
 }
 
 function manuStartButton() {
-    mtrSend("GET", "/manuStart").then(refreshStatus);
+    mtrSend("/manuStart").then(refreshStatus);
 }
 
 function manuStopButton() {
-    mtrSend("GET", "/manuStop").then(refreshStatus);
+    mtrSend("/manuStop").then(refreshStatus);
 }
 
 function chartButton() {

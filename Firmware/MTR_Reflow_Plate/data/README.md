@@ -6,12 +6,25 @@ Cette API vous permet de contrôler la température d'une plaque de refusion. El
 ## Limites
 Non testé sur carte. Les températures vont de 0 à 170 °C et les durées sont en millisecondes, 480000 au plus pour les trois zones réunies. Une valeur illisible ou hors bornes fait refuser toute la requête (400). Un départ est refusé (409) si un défaut est verrouillé ou sans mesure récente. La température de coupure (185 °C) n'est pas réglable.
 
+## Accès
+Toutes les commandes sont en `POST` et demandent :
+- le mot de passe choisi dans `/setup` (authentification Digest, identifiant `mtr`), sauf `/stop` ;
+- l'en-tête `X-MTR-Request: 1`, sauf `/stop`. Il est facultatif si le navigateur envoie un en-tête `Origin` qui correspond à la carte.
+
+Réponses de refus : 401 sans mot de passe valide, 403 si le mot de passe n'est pas encore choisi ou si la demande vient d'un autre site. Les lectures en `GET` sont libres, sauf `/update`. L'échange n'est pas chiffré.
+
 ## Points de terminaison
+
+### Choisir ou changer le mot de passe
+- Méthode : `POST`
+- Point de terminaison : `/setup`
+- Paramètre : `password`, de 10 à 64 caractères ASCII
+- Réponse : 204. Le mot de passe actuel est demandé s'il existe déjà.
 
 ### Lire l'état de sécurité
 - Méthode : `GET`
 - Point de terminaison : `/status`
-- Réponse : JSON avec `fault` (code du défaut), `locked`, `message`, `sensorStatus` (registre de défaut du MAX31865), `heating`, `mode`, `maxSetPoint` et `cutoff`
+- Réponse : JSON avec `fault` (code du défaut), `locked`, `message`, `sensorStatus` (registre de défaut du MAX31865), `heating`, `mode`, `passwordSet`, `maxSetPoint` et `cutoff`
 
 ### Remettre le défaut à zéro
 - Méthode : `POST`
@@ -29,12 +42,12 @@ Non testé sur carte. Les températures vont de 0 à 170 °C et les durées sont
 - Réponse : La température de consigne souhaitée en degrés Celsius
 
 ### Démarrer le processus de refusion
-- Méthode : `GET`
+- Méthode : `POST`
 - Point de terminaison : `/start`
 - Réponse : Aucune
 
-### Arrêter le processus de refusion
-- Méthode : `GET`
+### Arrêt d'urgence, sans mot de passe
+- Méthode : `POST`
 - Point de terminaison : `/stop`
 - Réponse : Aucune
 
@@ -82,9 +95,9 @@ Non testé sur carte. Les températures vont de 0 à 170 °C et les durées sont
 ### Mode automatique
 En mode automatique, le processus de refusion suit un profil de température prédéfini qui comprend quatre zones : préchauffage, recirculation, refusion et refroidissement. La durée et la température de chaque zone peuvent être configurées à l'aide du point de terminaison `/params`.
 
-Pour démarrer le processus de refusion en mode automatique, envoyez une requête GET au point de terminaison `/start`. Le processus de refusion s'exécutera conformément aux paramètres configurés jusqu'à ce qu'il atteigne la zone de refroidissement. À la fin de la zone de refroidissement, le processus s'arrêtera automatiquement.
+Pour démarrer le processus de refusion en mode automatique, envoyez une requête POST au point de terminaison `/start`. Le processus de refusion s'exécutera conformément aux paramètres configurés jusqu'à ce qu'il atteigne la zone de refroidissement. À la fin de la zone de refroidissement, le processus s'arrêtera automatiquement.
 
-Pour arrêter le processus de refusion, envoyez une requête GET au point de terminaison `/stop`.
+Pour arrêter le processus de refusion, envoyez une requête POST au point de terminaison `/stop`.
 
 ### Mode manuel
 En mode manuel, vous pouvez définir une température souhaitée pour la plaque de refusion. La plaque de refusion chauffera ou refroidira jusqu'à atteindre la température souhaitée.
@@ -93,9 +106,9 @@ Pour activer le mode manuel, envoyez une requête POST au point de terminaison `
 
 Pour définir la température souhaitée en mode manuel, envoyez une requête POST au point de terminaison `/manuSetTemperature` avec le paramètre `manuTemperature` défini sur la température souhaitée en degrés Celsius.
 
-Pour commencer à chauffer ou à refroidir la plaque de refusion en mode manuel, envoyez une requête GET au point de terminaison `/manuStart`.
+Pour commencer à chauffer ou à refroidir la plaque de refusion en mode manuel, envoyez une requête POST au point de terminaison `/manuStart`.
 
-Pour arrêter le processus de chauffage ou de refroidissement en mode manuel, envoyez une requête GET au point de terminaison `/manuStop`.
+Pour arrêter le processus de chauffage ou de refroidissement en mode manuel, envoyez une requête POST au point de terminaison `/manuStop`.
 
 ## Gestion des erreurs
 En cas d'erreur, le serveur répondra avec un code d'état HTTP approprié et un message d'erreur dans le corps de la réponse.

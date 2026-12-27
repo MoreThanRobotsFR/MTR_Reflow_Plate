@@ -56,7 +56,9 @@ bool ESPConnectClass::start_portal(){
   _dns->setErrorReplyCode(DNSReplyCode::NoError);
   _dns->start(53, "*", WiFi.softAPIP());
 
-  auto scanGET = _server->on("/espconnect/scan", HTTP_GET, [&](AsyncWebServerRequest *request){
+  // MTR : auto& et non auto. Avec une copie, removeHandler() ne retirait rien, et la
+  // configuration du Wi-Fi restait ouverte sans mot de passe après le portail.
+  auto& scanGET = _server->on("/espconnect/scan", HTTP_GET, [&](AsyncWebServerRequest *request){
     String json = "[";
     int n = WiFi.scanComplete();
     if(n == WIFI_SCAN_FAILED){
@@ -91,7 +93,7 @@ bool ESPConnectClass::start_portal(){
   });
 
   // Accept incomming WiFi Credentials
-  auto connectPOST = _server->on("/espconnect/connect", HTTP_POST, [&](AsyncWebServerRequest *request){
+  auto& connectPOST = _server->on("/espconnect/connect", HTTP_POST, [&](AsyncWebServerRequest *request){
     // Get FormData
     String ssid = request->hasParam("ssid", true) ? request->getParam("ssid", true)->value().c_str() : "";
     String password = request->hasParam("password", true) ? request->getParam("password", true)->value().c_str() : "";
@@ -136,7 +138,7 @@ bool ESPConnectClass::start_portal(){
       }
   });
   
-  auto indexGET = _server->on("/espconnect", HTTP_GET, [&](AsyncWebServerRequest *request){
+  auto& indexGET = _server->on("/espconnect", HTTP_GET, [&](AsyncWebServerRequest *request){
     AsyncWebServerResponse *response = request->beginResponse_P(200, "text/html", ESPCONNECT_HTML, ESPCONNECT_HTML_SIZE);
     response->addHeader("Content-Encoding", "gzip");
     request->send(response);
@@ -148,7 +150,7 @@ bool ESPConnectClass::start_portal(){
     request->send(response);
   });
 
-  auto portalRewrite = _server->rewrite("/", "/espconnect").setFilter(ON_AP_FILTER);
+  auto& portalRewrite = _server->rewrite("/", "/espconnect").setFilter(ON_AP_FILTER);
 
   // Begin Webserver    
   _server->begin();

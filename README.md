@@ -54,9 +54,21 @@ Omron décrit le court-circuit comme le mode de panne principal de ses relais st
 - **Sonde décollée** : la chauffe est coupée si la plaque, à plus de 5 °C sous la consigne, ne gagne pas 3 °C en 30 s ou perd 5 °C.
 - **Durée** : 8 min au plus pour les trois zones, et 10 min au plus pour toute chauffe, mode manuel compris.
 - **Chien de garde** : si la boucle principale se fige 3 s, le relais est coupé et la carte redémarre à l'arrêt.
-- **Bouton** : la chauffe s'arrête dès l'appui. Relâché entre 0,3 et 3 s, il remet le défaut à zéro. Tenu 3 s, il efface le Wi-Fi.
+- **Bouton** : la chauffe s'arrête dès l'appui. Relâché entre 0,3 et 3 s, il remet le défaut à zéro. Tenu 3 s, il efface le Wi-Fi et le mot de passe.
 
 Après un défaut, la chauffe reste **verrouillée**, même si l'alimentation est coupée puis rétablie. La remise à zéro est manuelle (bouton de la carte ou de l'interface). Elle est refusée tant que la mesure n'est pas saine ou que la plaque dépasse 170 °C, et elle ne relance jamais la chauffe. Le défaut s'affiche en haut de chaque page. La LED rouge et la LED de la carte clignotent.
+
+### Mot de passe de l'interface
+- **Au premier démarrage**, ouvrez `/setup` et choisissez un mot de passe de 10 à 64 caractères. Il n'y a pas de valeur par défaut, et aucune commande ne marche avant ce choix. L'identifiant est `mtr`.
+- Le mot de passe protège le départ, l'arrêt du mode manuel, les réglages, la consigne, la remise à zéro d'un défaut et la mise à jour (`/update`). La carte n'en garde qu'une empreinte.
+- **L'arrêt d'urgence reste libre** : le bouton en haut de chaque page et `POST /stop` marchent sans mot de passe. Lire la température et l'état aussi.
+- **En cas d'oubli**, tenez le bouton de la carte 3 s. Le Wi-Fi est effacé en même temps.
+- Les commandes passent en `POST`. Celles qui viennent d'un autre site sont refusées, ainsi que celles envoyées à un autre nom que l'adresse IP de la carte ou `mtr-reflow-plate.local`.
+- La mise à jour est refusée pendant la chauffe, et la chauffe pendant la mise à jour.
+
+**L'échange n'est pas chiffré.** Une personne qui écoute le réseau peut lire le mot de passe quand vous le choisissez, ou rejouer une commande. Le nombre d'essais n'est pas limité. Choisissez un mot de passe qui ne sert nulle part ailleurs, gardez la carte sur un réseau de confiance, et ne l'exposez jamais sur Internet. Tant que le mot de passe n'est pas choisi, toute personne du réseau peut le choisir à votre place : faites-le tout de suite. Le portail Wi-Fi du premier démarrage est lui aussi ouvert.
+
+*The exchange is not encrypted: use a trusted network only, never expose the board to the Internet.*
 
 ### Limites connues
 - Les délais et les écarts ci-dessus sont des choix de conception, pas des mesures. Ils sont à ajuster après un essai réel.
@@ -105,6 +117,8 @@ Le code du firmware se trouve dans le répertoire "fireware".
   
   *(`ESPAsyncTCP` et `Adafruit_BusIO` ne sont pas inclus dans le code source du firmware, mais sont nécessaire pour compiler le code. La bibliothèque `ESPmDNS` est incluse dans le package ESP32 pour Arduino IDE)*
 
+Utilisez les copies du dossier `lib` : celle d'ESPConnect est corrigée, car l'originale laisse la configuration du Wi-Fi ouverte sans mot de passe.
+
 ### Configuration du matériel
 1. Connectez le capteur de température MAX31865 à l'ESP32 comme suit :
    - CS du MAX31865 à la broche `5` 
@@ -151,6 +165,12 @@ L'interface utilisateur dispose de plusieurs fonctionnalités :
 
 ## Exemple de code pour l'utilisation de l'API REST
 Il est possible de contrôler la refusion en utilisant l'API REST fournie par l'ESP32.
+
+Les commandes demandent le mot de passe (authentification Digest) et l'en-tête `X-MTR-Request`. `curl` demande le mot de passe :
+```
+curl --digest -u mtr -H "X-MTR-Request: 1" -X POST http://mtr-reflow-plate.local/start
+curl -X POST http://mtr-reflow-plate.local/stop
+```
 
 Voici quelques exemples d'utilisation de l'API REST :
 - Récupérer la température actuelle :

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <title>MTR Mot de passe</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8" />
+    <link rel="stylesheet" type="text/css" href="w3.css">
+    <link rel="stylesheet" type="text/css" href="w3-colors-ios.css">
+    <script type="text/javascript" src="safety.js"></script>
+</head>
+
+<body>
+
+    <div class="w3-card w3-blue w3-padding-small w3-center">
+        <h1>MTR Reflow Plate</h1>
+    </div>
+
+    <form id="setup" class="w3-container w3-card w3-padding-24 w3-margin w3-white">
+        <h3>Mot de passe des commandes</h3>
+        <p>10 à 64 caractères, sans accent. L'identifiant est <b>mtr</b>. Pour changer un mot de passe existant, le navigateur demande d'abord l'ancien.</p>
+        <p>L'échange n'est pas chiffré : n'utilisez pas un mot de passe qui sert ailleurs. En cas d'oubli, tenez le bouton de la carte 3 secondes.</p>
+        <label for="password" class="w3-text-blue">Nouveau mot de passe</label>
+        <input class="w3-input w3-border w3-round w3-margin-bottom" type="password" id="password" minlength="10" maxlength="64" autocomplete="new-password" required>
+        <label for="again" class="w3-text-blue">Encore une fois</label>
+        <input class="w3-input w3-border w3-round" type="password" id="again" minlength="10" maxlength="64" autocomplete="new-password" required>
+        <button type="submit" class="w3-btn w3-large w3-ios-deep-blue w3-margin-top w3-round">ENREGISTRER</button>
+    </form>
+
+    <script>
+        document.getElementById("setup").addEventListener("submit", function (event) {
+            event.preventDefault();
+            var password = document.getElementById("password").value;
+            if (password !== document.getElementById("again").value) {
+                alert("Les deux mots de passe sont différents");
+                return;
+            }
+            mtrSend("/setup", { password: password }).then(function (ok) {
+                if (ok) window.location.href = "/";
+            });
+        });
+    </script>
+
+</body>
+
+</html>

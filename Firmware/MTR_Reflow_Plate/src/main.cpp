@@ -20,15 +20,18 @@ firmware ne peut alors rien couper. Voir l'avertissement du README.
 #include <AutoPID.h>
 #include <Adafruit_MAX31865.h>
 #include <ESPAsyncWebServer.h>
+#include <WebAuthentication.h>
 #include <SPIFFS.h>
 #include <AsyncElegantOTA.h>
 #include <ESPConnect.h>
 #include <Preferences.h>
+#include <Update.h>
 #include <esp_task_wdt.h>
 #include <rom/gpio.h>
 #include <soc/gpio_sig_map.h>
 #include <soc/gpio_struct.h>
 #include <reflow_safety.h>
+#include <web_access.h>
 
 #define FIRMWARE_VERSION "1.3.0"
 
@@ -58,6 +61,10 @@ firmware ne peut alors rien couper. Voir l'avertissement du README.
 
 // Chien de garde : redémarrage si la boucle principale se fige (en secondes)
 #define WATCHDOG_S 3
+
+// Accès web : identifiant fixe, mot de passe choisi au premier démarrage
+#define AUTH_USER "mtr"
+#define AUTH_REALM "MTR Reflow Plate"
 
 enum Mode
 {
@@ -193,12 +200,94 @@ void refuse(AsyncWebServerRequest *request, int code, const String &message)
   request->send(code, "text/plain; charset=utf-8", message);
 }
 
+// Empreinte « utilisateur:domaine:MD5 » de l'authentification Digest, vide tant
+// qu'aucun mot de passe n'est choisi. Le mot de passe lui-même n'est pas gardé.
+String authHash;
+
+void loadPassword()
+{
+  Preferences prefs;
+  prefs.begin("mtr-auth", false);
+  authHash = prefs.getString("hash", "");
+  prefs.end();
+}
+
+bool savePassword(const String &password)
+{
+  String hash = generateDigestHash(AUTH_USER, password.c_str(), AUTH_REALM);
+  Preferences prefs;
+  bool ok = hash.length() && prefs.begin("mtr-auth", false) && prefs.putString("hash", hash) == hash.length();
+  prefs.end();
+  if (ok)
+    authHash = hash;
+  return ok;
+}
+
+void erasePassword()
+{
+  Preferences prefs;
+  prefs.begin("mtr-auth", false);
+  prefs.clear();
+  prefs.end();
+}
+
+// Placé avant toutes les routes, y compris celles d'AsyncElegantOTA : il prend et
+// refuse les demandes interdites, avant que leur contenu soit lu.
+class AccessGuard : public AsyncWebHandler
+{
+  static wa_result_t check(AsyncWebServerRequest *request)
+  {
+    String ip = request->client()->localIP().toString();
+    String origin = request->hasHeader("Origin") ? request->getHeader("Origin")->value() : String();
+    wa_request_t r = {};
+    r.read_only = request->method() & (HTTP_GET | HTTP_HEAD | HTTP_OPTIONS);
+    r.path = request->url().c_str();
+    r.host = request->host().c_str();
+    r.origin = request->hasHeader("Origin") ? origin.c_str() : NULL;
+    r.has_header = request->hasHeader(WA_HEADER);
+    r.ip = ip.c_str();
+    r.password_set = authHash.length() > 0;
+    r.auth_ok = r.password_set && request->authenticate(authHash.c_str());
+    {
+      Lock lock;
+      r.heating = safety.running;
+    }
+    return wa_check(&r);
+  }
+
+public:
+  bool canHandle(AsyncWebServerRequest *request) override
+  {
+    if (check(request) == WA_ALLOW)
+      return false;
+    request->addInterestingHeader("ANY");
+    return true;
+  }
+
+  void handleRequest(AsyncWebServerRequest *request) override
+  {
+    switch (check(request))
+    {
+    case WA_NEED_AUTH:
+      return request->requestAuthentication(AUTH_REALM);
+    case WA_NEED_SETUP:
+      return refuse(request, 403, "Choisissez d'abord un mot de passe : page /setup");
+    case WA_BUSY:
+      return refuse(request, 409, "Arrêtez la chauffe avant la mise à jour");
+    default:
+      return refuse(request, 403, "Demande refusée : ouvrez l'interface par l'adresse IP de la carte ou " WA_HOSTNAME);
+    }
+  }
+};
+
 void startHeating(AsyncWebServerRequest *request, Mode wanted)
 {
   String error;
   {
     Lock lock;
-    if (safety.running && mode != wanted)
+    if (Update.isRunning())
+      error = "Mise à jour en cours";
+    else if (safety.running && mode != wanted)
       error = "Un autre mode chauffe déjà : arrêtez-le d'abord";
     else if (wanted == MODE_MANUAL && mode != MODE_MANUAL)
       error = "Activez d'abord le mode manuel";
@@ -243,11 +332,16 @@ void setupWeb()
     Serial.println("Failed to connect to WiFi");
   }
 
-  MDNS.begin("mtr-reflow-plate");
+  MDNS.begin("mtr-reflow-plate"); // même nom que WA_HOSTNAME
   MDNS.addService("http", "tcp", 80);
   MDNS.addServiceTxt("http", "tcp", "name", "MTR Reflow Plate");
   MDNS.addServiceTxt("http", "tcp", "version", FIRMWARE_VERSION);
 
+  server.addHandler(new AccessGuard()); // avant toutes les routes
+  server.onNotFound([](AsyncWebServerRequest *request)
+                    { request->send(404); });
+
+  sendFile("/setup", "/setup.html", "text/html");
   sendFile("/", "/index.html", "text/html");
   sendFile("/chart", "/chart.html", "text/html");
   sendFile("/manu", "/manu.html", "text/html");
@@ -291,17 +385,30 @@ void setupWeb()
     json += s.running ? "true" : "false";
     json += ",\"mode\":\"";
     json += m == MODE_AUTO ? "auto" : m == MODE_MANUAL ? "manu" : "arret";
-    json += "\",\"maxSetPoint\":";
+    json += "\",\"passwordSet\":";
+    json += authHash.length() ? "true" : "false";
+    json += ",\"maxSetPoint\":";
     json += String(RS_SETPOINT_MAX_C);
     json += ",\"cutoff\":";
     json += String(RS_CUTOFF_C);
     json += "}";
     request->send(200, "application/json", json); });
 
-  server.on("/start", HTTP_GET, [](AsyncWebServerRequest *request)
+  // Premier choix du mot de passe, puis changement (AccessGuard exige alors l'ancien)
+  server.on("/setup", HTTP_POST, [](AsyncWebServerRequest *request)
+            {
+    String password = request->hasParam("password", true) ? request->getParam("password", true)->value() : String();
+    if (!wa_password_ok(password.c_str()))
+      return refuse(request, 400, "Mot de passe refusé : 10 à 64 caractères, sans accent");
+    if (!savePassword(password))
+      return refuse(request, 500, "Le mot de passe n'a pas pu être enregistré");
+    request->send(204); });
+
+  server.on("/start", HTTP_POST, [](AsyncWebServerRequest *request)
             { startHeating(request, MODE_AUTO); });
 
-  server.on("/stop", HTTP_GET, [](AsyncWebServerRequest *request)
+  // Arrêt d'urgence : libre, il ne peut que couper la chauffe
+  server.on("/stop", HTTP_POST, [](AsyncWebServerRequest *request)
             {
     stopHeating();
     request->send(204); });
@@ -322,10 +429,10 @@ void setupWeb()
     { Lock lock; mode = value == "2" ? MODE_MANUAL : MODE_IDLE; }
     request->send(204); });
 
-  server.on("/manuStart", HTTP_GET, [](AsyncWebServerRequest *request)
+  server.on("/manuStart", HTTP_POST, [](AsyncWebServerRequest *request)
             { startHeating(request, MODE_MANUAL); });
 
-  server.on("/manuStop", HTTP_GET, [](AsyncWebServerRequest *request)
+  server.on("/manuStop", HTTP_POST, [](AsyncWebServerRequest *request)
             {
     {
       Lock lock;
@@ -396,7 +503,7 @@ void setupWeb()
 
   request->send(200, "text/plain", json); });
 
-  AsyncElegantOTA.begin(&server); // Start ElegantOTA
+  AsyncElegantOTA.begin(&server); // Start ElegantOTA, protégé par AccessGuard
 
   server.begin();
   Serial.println("Serveur actif!");
@@ -417,6 +524,7 @@ void setup()
   pinMode(BUTTON_EREASE, INPUT_PULLUP);
 
   rs_init(&safety, loadBootFault());
+  loadPassword();
   initSensor();
 
   myPID.setBangBang(10);
@@ -535,6 +643,7 @@ void handleButton()
   case RS_BUTTON_ERASE:
     stopHeating();
     ESPConnect.erase();
+    erasePassword();
     ESP.restart();
     break;
   default:
@@ -564,6 +673,9 @@ void loop()
     rs_sample(&safety, now, m.chipOk, m.status, m.value);
     if (resetting)
       rs_reset(&safety, now);
+
+    if (Update.isRunning()) // jamais de chauffe pendant une mise à jour
+      rs_stop(&safety);
 
     updateSetPoint(now);
     temperature = m.value;

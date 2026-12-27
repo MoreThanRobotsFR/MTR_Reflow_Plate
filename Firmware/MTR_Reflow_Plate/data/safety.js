@@ -4,13 +4,20 @@ Description: Bandeau de sécurité, commun à toutes les pages
 License: MIT License
 */
 
-// Envoie une commande et affiche le refus éventuel de la carte.
-function mtrSend(method, url, data) {
-    return fetch(url, { method: method, body: data ? new URLSearchParams(data) : undefined })
+// Envoie une commande et affiche le refus éventuel de la carte. Le navigateur
+// demande lui-même l'identifiant (mtr) et le mot de passe. L'en-tête X-MTR-Request
+// prouve que la demande vient de cette page, et non d'un autre site.
+function mtrSend(url, data) {
+    return fetch(url, {
+        method: "POST",
+        headers: { "X-MTR-Request": "1" },
+        body: data ? new URLSearchParams(data) : undefined
+    })
         .then(function (response) {
             if (response.ok) return true;
             return response.text().then(function (text) {
-                alert(text || "Commande refusée (" + response.status + ")");
+                alert(response.status === 401 ? "Mot de passe requis (identifiant : mtr)"
+                    : text || "Commande refusée (" + response.status + ")");
                 return false;
             });
         })
@@ -21,12 +28,12 @@ function mtrSend(method, url, data) {
 }
 
 function emergencyStop() {
-    return mtrSend("GET", "/stop").then(refreshStatus);
+    return mtrSend("/stop").then(refreshStatus);
 }
 
 function faultReset() {
     // La carte mesure avant d'accepter : le bandeau montre le résultat.
-    return mtrSend("POST", "/faultReset").then(function () { setTimeout(refreshStatus, 700); });
+    return mtrSend("/faultReset").then(function () { setTimeout(refreshStatus, 700); });
 }
 
 function showStatus(status) {
@@ -37,6 +44,7 @@ function showStatus(status) {
     if (!status) text.textContent = "Carte injoignable : état inconnu. En cas de doute, débranchez le secteur.";
     else if (status.locked) text.textContent = "DÉFAUT, chauffe verrouillée : " + status.message;
     else text.textContent = status.heating ? "Chauffe en cours" : "Chauffe à l'arrêt";
+    document.getElementById("mtr-safety-setup").style.display = status && !status.passwordSet ? "" : "none";
     document.getElementById("mtr-safety-reset").style.display = status && status.locked ? "" : "none";
 }
 
@@ -69,6 +77,12 @@ document.addEventListener("DOMContentLoaded", function () {
     bar.appendChild(text);
     bar.appendChild(button("mtr-safety-stop", "ARRÊT D'URGENCE", emergencyStop));
     bar.appendChild(button("mtr-safety-reset", "Remettre le défaut à zéro", faultReset));
+    var setup = document.createElement("a");
+    setup.id = "mtr-safety-setup";
+    setup.href = "/setup";
+    setup.textContent = "Choisir le mot de passe";
+    setup.style.cssText = "display:none;color:#fff;font-weight:bold";
+    bar.appendChild(setup);
     document.body.insertBefore(bar, document.body.firstChild);
     document.getElementById("mtr-safety-reset").style.display = "none";
     refreshStatus();
